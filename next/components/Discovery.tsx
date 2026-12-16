@@ -4,7 +4,6 @@ import {
   AudioLines,
   ArrowRight,
   ArrowLeft,
-  LogOut,
   Flame,
   Orbit,
   Snowflake,
@@ -13,20 +12,16 @@ import {
   Pause,
   Trash2,
   Bookmark,
-  Headphones,
-  Mail,
-  Check,
   Radio,
 } from "lucide-react";
-import { tracks, preview, duration } from "../fixtures/tracks";
+import UserMenu from "./UserMenu";
+import { preview, duration, type Track } from "../fixtures/tracks";
 
 const feelings = ["Heat", "Intrigue", "Chills", "Replay"];
 const icons = [Flame, Orbit, Snowflake, Repeat2];
 type Mark = { index: number; time: number; kind: number; id: string };
 const stamp = (t: number) => "0:" + String(Math.floor(t)).padStart(2, "0");
-const storage = "sistrum-fixture-v1";
-const expiry = "sistrum-demo-expiry";
-function Landscape({ index }: { index: number }) {
+export function Landscape({ color }: { color: string }) {
   return useMemo(
     () => (
       <svg
@@ -38,12 +33,12 @@ function Landscape({ index }: { index: number }) {
         <defs>
           <linearGradient id="sky" x2="0" y2="1">
             <stop stopColor="#221b42" />
-            <stop offset=".48" stopColor={tracks[index].color} />
+            <stop offset=".48" stopColor={color} />
             <stop offset="1" stopColor="#150f25" />
           </linearGradient>
           <linearGradient id="sun" x2="0" y2="1">
             <stop stopColor="#fff6cf" />
-            <stop offset="1" stopColor={tracks[index].color} />
+            <stop offset="1" stopColor={color} />
           </linearGradient>
           <filter id="dust">
             <feTurbulence
@@ -72,7 +67,7 @@ function Landscape({ index }: { index: number }) {
               y =
                 245 +
                 5.9 * i +
-                32 * Math.sin(x / 87 + i / 10 + index) +
+                32 * Math.sin(x / 87 + i / 10 + color.charCodeAt(1)) +
                 23 * Math.cos(x / 44 - i / 14) +
                 12 * Math.sin(x / 21 + i / 16) +
                 5 * Math.sin(x / 9 + i / 4) -
@@ -83,7 +78,7 @@ function Landscape({ index }: { index: number }) {
             <path
               key={i}
               d={path + "V550H0Z"}
-              stroke={tracks[index].color}
+              stroke={color}
               strokeWidth=".85"
               fill="#111020"
               fillOpacity={0.14 + i / 70}
@@ -99,14 +94,16 @@ function Landscape({ index }: { index: number }) {
         />
       </svg>
     ),
-    [index],
+    [color],
   );
 }
 function Player({
+  track,
   index,
   start,
   onMark,
 }: {
+  track: Track;
   index: number;
   start: number;
   onMark: (kind: number, time: number) => void;
@@ -135,7 +132,7 @@ function Player({
     try {
       if (!el.src || state === "error") {
         if (el.src) URL.revokeObjectURL(el.src);
-        el.src = URL.createObjectURL(preview(index));
+        el.src = URL.createObjectURL(preview(index, track));
       }
       el.currentTime = time >= duration ? 0 : time;
       await el.play();
@@ -215,71 +212,13 @@ function Player({
     </>
   );
 }
-export default function Discovery() {
-  const [stage, setStage] = useState<"out" | "link" | "in">("out");
+export default function Discovery({ tracks }: { tracks: Track[] }) {
   const [index, choose] = useState(0),
     [start, seek] = useState(0),
     [marks, save] = useState<Mark[]>([]),
     [note, tell] = useState(""),
     [journal, show] = useState(false);
   const track = tracks[index];
-  function leave(message: string) {
-    setStage("out");
-    choose(0);
-    seek(0);
-    save([]);
-    show(false);
-    tell(message);
-    try {
-      sessionStorage.removeItem(expiry);
-    } catch {}
-  }
-  function enter() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storage) || "[]");
-      if (
-        !Array.isArray(saved) ||
-        !saved.every(
-          (m) =>
-            m &&
-            Number.isInteger(m.index) &&
-            tracks[m.index] &&
-            Number.isInteger(m.kind) &&
-            feelings[m.kind] &&
-            Number.isFinite(m.time) &&
-            m.time >= 0 &&
-            m.time <= duration &&
-            typeof m.id === "string",
-        )
-      )
-        throw Error();
-      save(saved);
-    } catch {
-      tell("History unavailable. This session is temporary.");
-    }
-    setStage("in");
-  }
-  useEffect(() => {
-    try {
-      if (Number(sessionStorage.getItem(expiry)) > Date.now()) enter();
-    } catch {}
-  }, []);
-  useEffect(() => {
-    if (stage !== "in") return;
-    let until = Date.now() + 1800000;
-    try {
-      until = Number(sessionStorage.getItem(expiry)) || until;
-    } catch {}
-    const check = () => {
-      if (Date.now() >= until) leave("Session expired. Sign in again.");
-    };
-    const timer = setInterval(check, 1000);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [stage]);
   function move(i: number, t = 0) {
     choose(i);
     seek(t);
@@ -288,114 +227,35 @@ export default function Discovery() {
   }
   function update(list: Mark[], msg: string) {
     save(list);
-    try {
-      localStorage.setItem(storage, JSON.stringify(list));
-      tell(msg);
-    } catch {
-      tell("Storage unavailable. Changes last for this session only.");
-    }
+    tell(msg);
   }
-  const signed = stage === "in";
   return (
     <>
       <header className="flex items-center justify-between">
         <strong className="flex items-center gap-2 tracking-[.16em]">
           <AudioLines size={32} color="#ffa276" /> SISTRUM
         </strong>
-        {signed ? (
-          <div className="flex items-center gap-2">
-            <button
-              className="quiet"
-              onClick={() => {
-                show(!journal);
-                tell("");
-              }}
-            >
-              {journal ? <Radio size={17} /> : <Bookmark size={17} />}
-              {journal ? "Discover" : "Saved (" + marks.length + ")"}
-            </button>
-            <button
-              aria-label="Sign out"
-              title="Sign out"
-              className="quiet"
-              onClick={() => leave("Signed out.")}
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
-        ) : (
-          <span className="eyebrow">PROTOTYPE</span>
-        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            className="quiet"
+            onClick={() => {
+              show(!journal);
+              tell("");
+            }}
+          >
+            {journal ? <Radio size={17} /> : <Bookmark size={17} />}
+            {journal ? "Discover" : "Saved (" + marks.length + ")"}
+          </button>
+          <UserMenu />
+        </div>
       </header>
       <main>
-        {!signed ? (
-          <section className="panel entry">
-            <div className="visual">
-              <Landscape index={0} />
-              <span>01 — 05 &nbsp; / &nbsp; STEREO</span>
-            </div>
-            <div className="copy">
-              <div className="eyebrow">
-                <Headphones size={16} /> DAILY DISCOVERY
-              </div>
-              {stage === "out" ? (
-                <>
-                  <h1>
-                    Blind
-                    <br />
-                    Frequency<span>.</span>
-                  </h1>
-                  <p className="muted">
-                    Five artists. No play counts. Listen for the moments you
-                    want to keep.
-                  </p>
-                  <button
-                    className="action w-full mt-8"
-                    onClick={() => {
-                      tell("");
-                      setStage("link");
-                    }}
-                  >
-                    <Mail size={19} /> Sign in with demo email
-                  </button>
-                </>
-              ) : (
-                <>
-                  <h2>Your demo link</h2>
-                  <p className="muted">listener@example.com</p>
-                  <button
-                    className="action w-full mt-7"
-                    onClick={() => {
-                      try {
-                        sessionStorage.setItem(
-                          expiry,
-                          String(Date.now() + 1800000),
-                        );
-                      } catch {}
-                      enter();
-                    }}
-                  >
-                    Open demo link <ArrowRight size={18} />
-                  </button>
-                  <button
-                    className="quiet mt-3"
-                    onClick={() => setStage("out")}
-                  >
-                    Back
-                  </button>
-                </>
-              )}
-              <p className="fine">
-                Simulated sign-in. No email is sent. Fictional artists and
-                original synth previews. Saved moments stay in this browser’s
-                shared demo profile.
-              </p>
-            </div>
-          </section>
-        ) : journal || !track ? (
+        {journal || !track ? (
           <section className="panel block! copy">
-            <div className="eyebrow">LISTENING JOURNAL</div>
+            <div className="eyebrow">SESSION JOURNAL</div>
             <h2>{journal ? "Saved moments" : "Session complete"}</h2>
+            <p className="fine">Moments clear on reload or sign-out.</p>
             {!marks.length && (
               <p className="muted">
                 No moments yet. Tap a feeling while listening to save one.
@@ -452,7 +312,7 @@ export default function Discovery() {
             </div>
             <section className="panel">
               <div className="visual">
-                <Landscape index={index} />
+                <Landscape color={track.color} />
                 <span>SISTRUM &nbsp; / &nbsp; 0{index + 1}</span>
               </div>
               <div className="copy">
@@ -462,6 +322,7 @@ export default function Discovery() {
                 <h2>{track.title}</h2>
                 <p className="muted">{track.artist}</p>
                 <Player
+                  track={track}
                   key={index}
                   index={index}
                   start={start}

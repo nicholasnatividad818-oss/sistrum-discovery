@@ -184,3 +184,12 @@ input {
     margin: 18px 0;
   }
 }
+.email {
+  display: block;
+  width: 100%;
+  margin: 8px 0 16px;
+  padding: 14px;
+  background: #121117;
+  border: 1px solid #635d69;
+  border-radius: 12px;
+}

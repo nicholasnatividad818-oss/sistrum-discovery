@@ -2,7 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import Discovery from "../components/Discovery";
-import { preview, tracks, duration } from "../fixtures/tracks";
+import { preview, duration } from "../fixtures/tracks";
+import SessionGuard from "../components/SessionGuard";
+const tracks = Array.from({ length: 5 }, (_, i) => ({
+  title: "Song " + i,
+  artist: "Artist " + i,
+  genre: "Test",
+  color: "#ff8050",
+  root: 40 + i,
+  tempo: 120,
+}));
 const dom = new JSDOM("<!doctype html><body></body>", {
   url: "http://localhost",
 });
@@ -22,26 +31,28 @@ window.HTMLMediaElement.prototype.play = async function () {
 };
 window.HTMLMediaElement.prototype.pause = function () {};
 function login() {
-  const view = render(<Discovery />);
-  assert.equal(document.querySelector("audio"), null);
-  fireEvent.click(view.getByText("Sign in with demo email"));
-  assert.equal(document.querySelector("audio"), null);
-  fireEvent.click(view.getByText("Open demo link"));
-  return view;
+  return render(
+    <SessionGuard owner="alice">
+      <Discovery tracks={tracks} />
+    </SessionGuard>,
+  );
 }
 test("five artists and five 24-second PCM previews", async () => {
   assert.equal(new Set(tracks.map((t) => t.artist)).size, 5);
   const sounds = new Set();
   for (let i = 0; i < 5; i++) {
-    const data = Buffer.from(await preview(i).arrayBuffer());
+    const data = Buffer.from(await preview(i, tracks[i]).arrayBuffer());
     assert.equal(data.toString("ascii", 0, 4), "RIFF");
     assert.equal(data.length, 44 + duration * 22050 * 2);
     sounds.add(data.subarray(100, 300).toString("hex"));
   }
   assert.equal(sounds.size, 5);
 });
-test("gate, error recovery, mark, reload, restore, remove, finish and sign out", async (t) => {
+test("error recovery, mark, restore, remove, finish and clear on unmount", async (t) => {
   t.after(cleanup);
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ id: "alice" }),
+  );
   let v = login();
   assert.ok(v.getByText("Heat").hasAttribute("disabled"));
   fail = true;
@@ -52,8 +63,7 @@ test("gate, error recovery, mark, reload, restore, remove, finish and sign out",
   fireEvent.change(v.getByLabelText("Seek"), { target: { value: "12.5" } });
   fireEvent.click(v.getByText("Heat"));
   v.getByText("Heat saved at 0:12");
-  cleanup();
-  v = render(<Discovery />);
+
   fireEvent.click(v.getByText("Saved (1)"));
   fireEvent.click(v.getByText(tracks[0].title));
   assert.equal((v.getByLabelText("Seek") as HTMLInputElement).value, "12.5");
@@ -67,18 +77,19 @@ test("gate, error recovery, mark, reload, restore, remove, finish and sign out",
   }
   v.getByText("Session complete");
   fireEvent.click(v.getByText("Replay session"));
-  fireEvent.click(v.getByLabelText("Sign out"));
-  assert.equal(document.querySelector("audio"), null);
-  assert.equal(sessionStorage.length, 0);
+  cleanup();
+  login().getByText("Saved (0)");
 });
-test("expired session removes the player and private journal", (t) => {
+test("invalid session locks playback and discards marks", async (t) => {
   t.after(cleanup);
-  sessionStorage.clear();
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 401 }),
+  );
   const v = login();
-  const now = Date.now();
-  t.mock.method(Date, "now", () => now + 1801000);
   fireEvent(document, new window.Event("visibilitychange"));
-  v.getByText(/Session expired/);
+  await waitFor(() => v.getByText("Listening paused"));
   assert.equal(document.querySelector("audio"), null);
   assert.equal(v.queryByText(/Saved \(/), null);
 });

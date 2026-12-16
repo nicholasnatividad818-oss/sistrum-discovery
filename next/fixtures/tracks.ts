@@ -1,49 +1,15 @@
-export const tracks = [
-  {
-    title: "Afterglow",
-    artist: "Vela North",
-    genre: "Liquid house",
-    color: "#ff8255",
-    root: 55,
-    tempo: 120,
-  },
-  {
-    title: "Glass Tides",
-    artist: "Mori Vale",
-    genre: "Downtempo",
-    color: "#70e3d1",
-    root: 65.406,
-    tempo: 90,
-  },
-  {
-    title: "Nocturne 03",
-    artist: "Cobalt Fern",
-    genre: "Breakbeat",
-    color: "#ab97ff",
-    root: 49,
-    tempo: 140,
-  },
-  {
-    title: "Low Orbit",
-    artist: "Aster District",
-    genre: "Leftfield bass",
-    color: "#e7ed74",
-    root: 41.203,
-    tempo: 110,
-  },
-  {
-    title: "Soft Static",
-    artist: "Lumi Sora",
-    genre: "Ambient dub",
-    color: "#fc88bc",
-    root: 73.416,
-    tempo: 80,
-  },
-];
+export type Track = {
+  title: string;
+  artist: string;
+  genre: string;
+  color: string;
+  root: number;
+  tempo: number;
+};
 export const duration = 24;
 // Render short original previews locally, only after the listener requests playback.
-export function preview(index: number) {
-  const { root, tempo } = tracks[index],
+export function preview(index: number, track: Track) {
+  const { root, tempo } = track,
     rate = 22050,
     size = duration * rate;
   const data = new ArrayBuffer(44 + size * 2),

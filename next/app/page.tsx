@@ -1,4 +1,4 @@
-import Discovery from "../components/Discovery";
+import { redirect } from "next/navigation";
 export default function Page() {
-  return <Discovery />;
+  redirect("/discover");
 }
