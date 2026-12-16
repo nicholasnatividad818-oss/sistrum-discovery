@@ -1,3 +1,4 @@
+import ConnectSoundCloud from "../../components/ConnectSoundCloud";
 import { soundcloudSettings } from "../../lib/env";
 import DiscoveryQueue from "../../components/DiscoveryQueue";
 import { demoTracks } from "../../fixtures/tracks";
@@ -11,6 +12,7 @@ export default async function Discover() {
   if (!user) redirect("/login");
   return (
     <SessionGuard owner={user.id}>
+      <ConnectSoundCloud />
       {soundcloudSettings().enabled ? (
         <DiscoveryQueue />
       ) : (

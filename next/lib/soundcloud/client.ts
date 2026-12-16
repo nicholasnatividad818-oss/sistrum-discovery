@@ -1,7 +1,11 @@
-import { tokenManager } from "./token";
+import { tokenManager, vault } from "./token";
 import { ProviderError, type Credentials, type Read } from "./types";
 export function createReader(credentials: Credentials, send = fetch): Read {
-  const getToken = tokenManager(credentials, send);
+  const getToken = tokenManager(
+    credentials,
+    send,
+    send === fetch ? vault() : undefined,
+  );
   let cooldown = 0;
   return async (path, params = {}) => {
     if (Date.now() < cooldown) throw new ProviderError(429);

@@ -78,6 +78,13 @@ test(
       {
         env: {
           ...process.env,
+          SOUNDCLOUD_OAUTH_ENABLED: "true",
+          SOUNDCLOUD_CLIENT_ID: "local-fixture",
+          SOUNDCLOUD_CLIENT_SECRET: "fixture-secret",
+          SOUNDCLOUD_DISCOVERY_ENABLED: "false",
+          SC_REDIS_REST_URL: "",
+          SC_REDIS_REST_TOKEN: "",
+          SC_VAULT_KEY: "",
           NEXT_TELEMETRY_DISABLED: "1",
           NEXT_PUBLIC_SITE_URL: base,
           NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:" + port,
@@ -118,6 +125,9 @@ test(
     }
     assert.equal(child.exitCode, null);
     assert.equal((await request("/api/session")).status, 401);
+    const connect = "/auth/soundcloud/connect";
+    assert.equal((await request(connect)).status, 401);
+    assert.equal((await request(connect, {})).status, 401);
     const anon = await request("/discover");
     assert.equal(anon.status, 307);
     assert.ok(anon.headers.get("location")?.endsWith("/login"));
@@ -143,10 +153,45 @@ test(
     assert.equal(session.status, 200);
     assert.match(session.headers.get("cache-control")!, /no-store/);
     assert.deepEqual(await session.json(), { id: user.id });
+    assert.equal(
+      (await request(connect, {}, "https://other.invalid")).status,
+      403,
+    );
+    assert.equal(
+      (await (await request(connect)).json()).status,
+      "disconnected",
+    );
+    const start = await request(connect, {});
+    assert.equal(start.status, 200);
+    const url = new URL((await start.json()).url);
+    assert.equal(url.origin, "https://secure.soundcloud.com");
+    assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(
+      url.searchParams.get("redirect_uri"),
+      base + "/auth/soundcloud/callback",
+    );
+    assert.ok(!url.href.includes("fixture-secret"));
+    assert.ok(cookies.has("sistrum-sc-flow"));
+    const bad = await request(
+      "/auth/soundcloud/callback?code=unused&state=bad",
+    );
+    assert.equal(
+      bad.headers.get("location"),
+      base + "/discover?soundcloud=failed",
+    );
+    const denied = await request(
+      "/auth/soundcloud/callback?error=access_denied&state=" +
+        url.searchParams.get("state"),
+    );
+    assert.equal(
+      denied.headers.get("location"),
+      base + "/discover?soundcloud=failed",
+    );
     const page = await request("/discover");
     assert.equal(page.status, 200);
     assert.match(await page.text(), /Vela North/);
     assert.equal((await request("/api/auth/logout", {})).status, 204);
+    assert.ok(!cookies.has("sistrum-sc-flow"));
     assert.equal(active, false);
     assert.equal((await request("/api/session")).status, 401);
   },
