@@ -1,0 +1,29 @@
+{
+  "name": "sistrum-discovery",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test",
+    "build": "tsc --noEmit && vite build",
+    "start": "node server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true
+}
