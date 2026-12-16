@@ -93,3 +93,87 @@ test("invalid session locks playback and discards marks", async (t) => {
   assert.equal(document.querySelector("audio"), null);
   assert.equal(v.queryByText(/Saved \(/), null);
 });
+
+test("link-only mode never mounts the widget or demo player", (t) => {
+  t.after(cleanup);
+  const view = render(
+    <Discovery
+      tracks={[
+        {
+          artist: "NRN",
+          title: "Song",
+          genre: "Bass",
+          color: "#ff7755",
+          urn: "soundcloud:tracks:1",
+          artistUrn: "soundcloud:users:1",
+          profile: "https://soundcloud.com/nrn",
+          url: "https://soundcloud.com/nrn/song",
+          independent: false,
+          embed: false,
+        },
+      ]}
+    />,
+  );
+  assert.equal(
+    view.getByText(/Open track on SoundCloud/).getAttribute("href"),
+    "https://soundcloud.com/nrn/song",
+  );
+  assert.equal(document.querySelector("iframe,audio"), null);
+  assert.equal(view.queryByText("Heat"), null);
+});
+test("approved widget reacts to playback events and records minutes correctly", async (t) => {
+  t.after(cleanup);
+  const handlers = new Map<string, (d?: object) => void>();
+  Object.assign(window, {
+    SC: {
+      Widget: Object.assign(
+        () => ({
+          bind: (k: string, f: (d?: object) => void) => handlers.set(k, f),
+          unbind: (k: string) => handlers.delete(k),
+          pause() {},
+          seekTo() {},
+        }),
+        {
+          Events: Object.fromEntries(
+            [
+              "READY",
+              "PLAY",
+              "PLAY_PROGRESS",
+              "SEEK",
+              "PAUSE",
+              "FINISH",
+              "ERROR",
+            ].map((k) => [k, k]),
+          ),
+        },
+      ),
+    },
+  });
+  t.after(() => Reflect.deleteProperty(window, "SC"));
+  const source = {
+    artist: "NRN",
+    title: "Song",
+    genre: "Bass",
+    color: "#ff7755",
+    urn: "soundcloud:tracks:1",
+    artistUrn: "soundcloud:users:1",
+    profile: "https://soundcloud.com/nrn",
+    url: "https://soundcloud.com/nrn/song",
+    independent: false,
+    embed: true,
+  };
+  const view = render(<Discovery tracks={[source]} />);
+  await waitFor(() => assert.ok(handlers.has("READY")));
+  handlers.get("READY")!();
+  handlers.get("PLAY")!();
+  handlers.get("PLAY_PROGRESS")!({ currentPosition: 92500 });
+  await waitFor(() =>
+    assert.equal(view.getByText("Heat").hasAttribute("disabled"), false),
+  );
+  fireEvent.click(view.getByText("Heat"));
+  view.getByText("Heat saved at 1:32");
+  handlers.get("PAUSE")!();
+  await waitFor(() =>
+    assert.ok(view.getByText("Heat").hasAttribute("disabled")),
+  );
+});

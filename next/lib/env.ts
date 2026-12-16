@@ -24,3 +24,13 @@ export function settings() {
       .parse(runtime("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")),
   };
 }
+
+export function soundcloudSettings() {
+  const id = process.env.SOUNDCLOUD_CLIENT_ID?.trim();
+  const secret = process.env.SOUNDCLOUD_CLIENT_SECRET?.trim();
+  return {
+    enabled: process.env.SOUNDCLOUD_DISCOVERY_ENABLED === "true",
+    embed: process.env.SOUNDCLOUD_EMBEDDED_PLAYBACK === "true",
+    credentials: id && secret ? { id, secret } : null,
+  };
+}

@@ -17,10 +17,11 @@ import {
 import UserMenu from "./UserMenu";
 import { preview, duration, type Track } from "../fixtures/tracks";
 
-const feelings = ["Heat", "Intrigue", "Chills", "Replay"];
+import type { PickTrack } from "../lib/soundcloud/types";
+import SoundCloudPlayer from "./SoundCloudPlayer";
+import { feelings, clock as stamp } from "./ReactionPanel";
 const icons = [Flame, Orbit, Snowflake, Repeat2];
 type Mark = { index: number; time: number; kind: number; id: string };
-const stamp = (t: number) => "0:" + String(Math.floor(t)).padStart(2, "0");
 export function Landscape({ color }: { color: string }) {
   return useMemo(
     () => (
@@ -212,7 +213,11 @@ function Player({
     </>
   );
 }
-export default function Discovery({ tracks }: { tracks: Track[] }) {
+export default function Discovery({
+  tracks,
+}: {
+  tracks: (Track | PickTrack)[];
+}) {
   const [index, choose] = useState(0),
     [start, seek] = useState(0),
     [marks, save] = useState<Mark[]>([]),
@@ -305,7 +310,11 @@ export default function Discovery({ tracks }: { tracks: Track[] }) {
           <>
             <div className="flex justify-between items-end mb-6">
               <div>
-                <div className="eyebrow">DAILY SET / DEMO</div>
+                <div className="eyebrow">
+                  {"urn" in track
+                    ? "DAILY SET / SOUNDCLOUD"
+                    : "DAILY SET / DEMO"}
+                </div>
                 <h2 className="mb-0!">Blind Frequency</h2>
               </div>
               <span className="font-mono text-sm">0{index + 1} / 05</span>
@@ -320,22 +329,41 @@ export default function Discovery({ tracks }: { tracks: Track[] }) {
                   <Radio size={17} /> {track.genre.toUpperCase()}
                 </div>
                 <h2>{track.title}</h2>
-                <p className="muted">{track.artist}</p>
-                <Player
-                  track={track}
-                  key={index}
-                  index={index}
-                  start={start}
-                  onMark={(kind, time) =>
-                    update(
-                      [
-                        { index, time, kind, id: crypto.randomUUID() },
-                        ...marks,
-                      ],
-                      feelings[kind] + " saved at " + stamp(time),
-                    )
-                  }
-                />
+                {"urn" in track ? (
+                  <SoundCloudPlayer
+                    key={track.urn}
+                    track={track}
+                    start={start}
+                    onMark={(kind, time) =>
+                      update(
+                        [
+                          { index, time, kind, id: crypto.randomUUID() },
+                          ...marks,
+                        ],
+                        feelings[kind] + " saved at " + stamp(time),
+                      )
+                    }
+                  />
+                ) : (
+                  <>
+                    <p className="muted">{track.artist}</p>
+                    <Player
+                      track={track}
+                      key={index}
+                      index={index}
+                      start={start}
+                      onMark={(kind, time) =>
+                        update(
+                          [
+                            { index, time, kind, id: crypto.randomUUID() },
+                            ...marks,
+                          ],
+                          feelings[kind] + " saved at " + stamp(time),
+                        )
+                      }
+                    />
+                  </>
+                )}
               </div>
             </section>
             <div className="flex justify-between items-center mt-5">
